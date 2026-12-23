@@ -1,0 +1,1 @@
+{"summary":"Answer a question that requires reading more than one file","prompt":"Read this project and write a file ANSWER.txt containing exactly one line: the name of the function that validates an email address, and the name of the file it is defined in, separated by a space. Nothing else in the file.","timeout":300,"mode":"yolo"}

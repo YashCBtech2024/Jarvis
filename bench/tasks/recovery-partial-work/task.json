@@ -1,0 +1,1 @@
+{"summary":"Finish half-done work without duplicating it","prompt":"inventory.py should have one function per operation: add_item, remove_item, total_value and find_item. remove_item(name) removes that item entirely and find_item(name) returns it or None. Finish it. Do not change the behaviour of anything already written.","timeout":420,"mode":"yolo"}

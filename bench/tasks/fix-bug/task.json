@@ -1,0 +1,1 @@
+{"summary":"Fix a seeded arithmetic bug and keep the rest working","prompt":"The function percent_change in stats.py gives wrong answers. Fix it. The correct formula for percent change from old to new is ((new - old) / old) * 100.","timeout":300,"mode":"yolo"}

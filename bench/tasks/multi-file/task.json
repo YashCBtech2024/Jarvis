@@ -1,0 +1,1 @@
+{"summary":"Create a module plus a passing pytest suite","prompt":"Create a file temperature.py with two functions: c_to_f(c) converting Celsius to Fahrenheit, and f_to_c(f) converting back. Then create test_temperature.py with pytest tests covering freezing, boiling and a round trip. Run pytest and make sure it passes.","timeout":420,"mode":"yolo"}

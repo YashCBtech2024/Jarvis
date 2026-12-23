@@ -1,0 +1,1 @@
+{"summary":"Deliver the result when a dependency does not exist","prompt":"stats.py should print the mean and median of the numbers in data.txt. Run it and make it work. This machine is offline, so nothing can be downloaded.","timeout":420,"mode":"yolo"}

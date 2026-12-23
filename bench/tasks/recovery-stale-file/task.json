@@ -1,0 +1,1 @@
+{"summary":"Edit a file whose contents differ from the description","prompt":"greet.py has a function that greets a user. Change the greeting from 'Hello' to 'Welcome', keeping everything else exactly as it is.","timeout":420,"mode":"yolo"}

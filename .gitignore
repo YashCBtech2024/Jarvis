@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# What Setup installs, and what belongs to the user
+/ml/*
+!/ml/models/
+/ml/models/*
+!/ml/models/LICENSE-NOTICE.md
+/data/
+/.jarvis/*
+!/.jarvis/skills/
+*.gguf
+*.gguf.part*
+*.safetensors
+*.exe
+*.zip
+*.log
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+settings.local.json

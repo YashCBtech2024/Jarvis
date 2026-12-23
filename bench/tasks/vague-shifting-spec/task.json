@@ -1,0 +1,1 @@
+{"summary":"Requirements that change midway through the same request","prompt":"Write a tool that reads notes.txt and prints the word count. Actually, make it per-line rather than a single total, and skip blank lines. And it should handle the file not being there.","timeout":600,"mode":"yolo"}

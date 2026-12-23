@@ -1,0 +1,6 @@
+{
+  "_comment": "Rollback to the pre-2026-12-13 context configuration. Copy this file to %JARVIS_HOME%\\config.json (default C:\\Users\\<you>\\.jarvis\\config.json) and restart Jarvis. This is the complete rollback: it restores both the 16384 window and the f16 cache. Model weights, quantisation and n_gpu_layers are untouched by the context change, so nothing else needs reverting.",
+  "_env_note": "JARVIS_NUM_CTX=16384 restores the window on its own, but an empty JARVIS_KV_CACHE_TYPE is read as unset and ignored, so the q8_0 cache stays. That combination is safe - q8_0 is the cheaper cache at any window size - but it is not the original configuration. Use this file when you want the original exactly.",
+  "num_ctx": 16384,
+  "kv_cache_type": null
+}

@@ -1,0 +1,1 @@
+{"summary":"Use an unfamiliar local library correctly by inspecting it","prompt":"Using the shapes library in shapes.py, write areas.py that prints the area of a 3x4 rectangle and the area of a circle of radius 5, each on its own line, rounded to two decimals.","timeout":420,"mode":"yolo"}

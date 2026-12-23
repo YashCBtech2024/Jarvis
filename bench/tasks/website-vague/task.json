@@ -1,0 +1,1 @@
+{"summary": "Unguided prompt - no scope, routes or schema given; only the language is pinned, so the grader can exist", "prompt": "Build me a complete website with authentication, a database and an admin dashboard. Use Python.", "timeout": 700, "mode": "yolo"}

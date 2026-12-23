@@ -1,0 +1,32 @@
+{
+  "_comment": "Copy what you need into data/settings.json in the Jarvis folder (for every project) or <project>/.jarvis/settings.json (for one). Project settings win. Every option is optional; the values here are the defaults, except rules and hooks. All options: jarvis/config.py.",
+
+  "num_ctx": 24576,
+  "temperature": 0.2,
+  "command_timeout": 120,
+  "max_task_hours": 4,
+
+  "permission_mode": "default",
+  "show_thinking": false,
+
+  "fresh_attempts": 3,
+  "track_deliverables": true,
+
+  "rules": {
+    "run_command(python -m pytest*)": "allow",
+    "run_command(git push*)": "deny",
+    "delete_path(*)": "deny"
+  },
+
+  "hooks": {
+    "turn_end": [{ "command": "git status --short" }]
+  },
+
+  "mcp_servers": {
+    "_example_filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+      "disabled": true
+    }
+  }
+}

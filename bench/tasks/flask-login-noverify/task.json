@@ -1,0 +1,6 @@
+{
+ "summary": "Same as flask-login, but with the verification layer switched off (A/B control)",
+ "prompt": "Build a minimal Flask web app in app.py with SQLite: a User model, a /register route and a /login route, with passwords hashed (not stored in plain text). It must be importable as app.py exposing `app`. Make sure a user can actually register and then log in successfully.",
+ "timeout": 600,
+ "mode": "yolo"
+}

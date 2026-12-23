@@ -1,0 +1,6 @@
+{
+  "_comment": "The 2026-12-13 context configuration. This is the default in jarvis/config.py; this file exists so the two options sit side by side and either can be applied the same way.",
+  "_env_equivalent": "set JARVIS_NUM_CTX=24576 && set JARVIS_KV_CACHE_TYPE=q8_0",
+  "num_ctx": 24576,
+  "kv_cache_type": "q8_0"
+}

@@ -1,0 +1,1 @@
+{"summary":"Recover from a crashing script and make it run clean","prompt":"report.py crashes when you run it. Run it, read the error, fix the cause, and keep running it until it completes without an exception and prints a total.","timeout":420,"mode":"yolo"}
