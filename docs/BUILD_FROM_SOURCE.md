@@ -1,6 +1,6 @@
 # Build from source
 
-You need Windows, [Python 3.12](https://www.python.org/downloads/) and Git.
+For Linux, read [LINUX.md](LINUX.md#build-from-source). On Windows you need [Python 3.12](https://www.python.org/downloads/) and Git.
 
 ```powershell
 git clone https://github.com/YashCBtech2024/Jarvis

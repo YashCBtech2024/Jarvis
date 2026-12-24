@@ -1,5 +1,15 @@
 # Changes
 
+## 3.0.0 for Linux
+
+The same version, built for Linux. The Windows files did not change.
+
+- Setup with a window or in the terminal, a portable package, and a package for computers without internet.
+- The window opens in Chrome, Chromium, Edge or Brave; a browser that does not start is passed over.
+- The microphone is recorded through PulseAudio, PipeWire or ALSA. Pictures are generated through Vulkan or on the processor.
+- If Jarvis is ended by force, the model ends with it, as on Windows.
+- Not on Linux: operating other programs, and stored keys for hosted assistants. More in [docs/LINUX.md](docs/LINUX.md).
+
 ## 3.0.0
 
 The first packaged release. Before it, Jarvis existed only on the computer it was developed on.

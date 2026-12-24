@@ -24,7 +24,7 @@ also switch it off, forget its key (**Disconnect**, conversations stay), or remo
 
 ### Where the key is
 
-In the Windows Credential Manager, under `JarvisDesktop/...`, encrypted by Windows for your user. It is not in a settings
+On Linux keys cannot be stored yet, so agents that need one do not work there. On Windows: in the Windows Credential Manager, under `JarvisDesktop/...`, encrypted by Windows for your user. It is not in a settings
 file, the database, a log or the window: the window only learns whether a key is saved. If you change the address of an
 agent, its key is deleted, so it never goes to another server. Redirects are not followed, for the same reason. Any
 program you run as the same Windows user can read these entries; that is a limit of the Credential Manager.

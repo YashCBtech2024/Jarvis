@@ -1,10 +1,12 @@
 # Requirements
 
+This page is for Windows. For Linux, read [LINUX.md](LINUX.md).
+
 These come from tests on **one computer**: Windows 11 Home, Intel i5-12450H, 24 GB of memory, NVIDIA RTX 3050 Laptop with 4 GB. What was not tried is marked.
 
 | | Needed | Notes |
 |---|---|---|
-| System | Windows 11, 64-bit | Windows 10 was not tried. It needs the WebView2 runtime or Microsoft Edge for the window. Linux and macOS are not supported |
+| System | Windows 11, 64-bit | Windows 10 was not tried. It needs the WebView2 runtime or Microsoft Edge for the window. macOS is not supported |
 | Memory | 16 GB is a sensible minimum | The engine took up to 4.3 GB with a graphics card and 5.8 GB without, both with the picture part installed. 8 GB was not tried |
 | Graphics card | NVIDIA with 4 GB, strongly recommended | About 3.5 GB of its memory is used. The driver must support CUDA 12.4. AMD, Intel and larger NVIDIA cards were not tried |
 | Processor | 64-bit x86 | Tested with 8 cores |

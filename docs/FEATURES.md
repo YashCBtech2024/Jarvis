@@ -1,7 +1,7 @@
 # Features
 
 Everything here exists in version 3.0 and has tests. *How checked* says what stands behind it: **tests** = automated tests with scripted answers; **model** = also tried with the real local
-model on the development computer (Windows 11, NVIDIA card with 4 GB). A 4B model does not succeed every time; the linked guides give the measured results.
+model on the development computer (Windows 11, NVIDIA card with 4 GB). For Linux, see [LINUX.md](LINUX.md). A 4B model does not succeed every time; the linked guides give the measured results.
 
 ## Working on code
 
@@ -48,6 +48,7 @@ An engineering result is no substitute for a qualified engineer where safety dep
 ## Not in this version
 
 - Speech output and a wake word.
-- Linux and macOS. The code has been written for and tested on Windows.
+- macOS.
+- On Linux: operating other programs, and stored keys for hosted assistants. The [Linux page](LINUX.md) says what was tried there.
 - Automatic updates.
-- AMD and Intel graphics acceleration. Jarvis runs on the processor there.
+- AMD and Intel graphics acceleration for the language model. It runs on the processor there.
