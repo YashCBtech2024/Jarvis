@@ -7,8 +7,8 @@ Everything on this page was tried on GitHub's test machines, not on a personal c
 
 | | Needed | Notes |
 |---|---|---|
-| System | 64-bit x86 with glibc 2.35 or newer | Ubuntu 22.04 or newer, Debian 12 or newer, Fedora 36 or newer. Alpine has no glibc and does not work |
-| Libraries | OpenMP and OpenSSL 3 | Most systems have them. Setup says which is missing and how to install it: `sudo apt install libgomp1 libssl3`, `sudo dnf install libgomp openssl-libs` or `sudo pacman -S gcc-libs openssl` |
+| System | 64-bit x86 with glibc 2.35 or newer | Ubuntu 22.04, Debian 12, Fedora 42, a current Arch or openSUSE Tumbleweed, or anything as new. Alpine has no glibc and does not work |
+| Libraries | OpenMP and OpenSSL 3 | Most systems have them. Setup says which is missing and how to install it, for example `sudo apt install libgomp1 libssl3`. If a system has only a newer OpenSSL (Fedora 45, Arch), Setup puts its own copy of version 3 beside the engine |
 | Browser | Google Chrome, Chromium, Edge or Brave | For the window and for web pages that need a browser. With Firefox only, Jarvis opens a tab there |
 | Memory, disk | as on [Windows](REQUIREMENTS.md) | 16 GB of memory; 4 GB of disk space, 8 GB with everything |
 | Graphics card | optional | NVIDIA with 4 GB. **On Linux nobody has tried it on a real card yet** |
@@ -17,7 +17,7 @@ Python is needed only if Jarvis is to run Python projects.
 
 ## Install
 
-1. Download `JarvisSetup-3.0.0-Linux-x64` from the [release page](https://github.com/YashCBtech2024/Jarvis/releases/tag/v3.0.0).
+1. Download `JarvisSetup-3.0.0-Linux-x64` from the [release page](https://github.com/YashCBtech2024/Jarvis/releases/tag/v3.0.0). The [README](../README.md#install-with-commands) has the same steps as commands.
 2. Allow it to run and start it:
 
    ```bash
@@ -33,10 +33,10 @@ Setup needs no administrator rights and writes only to that folder, one menu ent
 **Without a screen,** for example over SSH, Setup asks its questions in the terminal. Without questions:
 
 ```bash
-./JarvisSetup-3.0.0-Linux-x64 --yes --install vision,voice --folder ~/Jarvis
+./JarvisSetup-3.0.0-Linux-x64 --yes --shortcuts --install vision,voice
 ```
 
-`--list` shows the parts and their names, `--check` looks for damaged files, `--shortcuts` adds the menu entry.
+`--shortcuts` adds the menu entry and the command, `--folder PATH` chooses another place, `--list` shows the parts and their names, `--check` looks for damaged files.
 
 **Without an installer:** unpack `Jarvis-3.0-Linux-x64.tar.gz` where you want it and start `./JarvisSetup` in the folder `Jarvis`.
 
@@ -68,13 +68,21 @@ sha256sum -c --ignore-missing SHA256SUMS-Linux.txt
 
 ## What was tried, and what was not
 
-Tried with the released files or the build before them, on GitHub's machines with 2 processor cores and no graphics card:
+Tried with the released files or the builds just before them, on GitHub's machines with 2 processor cores and no graphics card:
 
-@TRIED@
+| System | What worked there |
+|---|---|
+| Ubuntu 24.04 | Setup with a window and without; an interrupted download went on, a damaged file was found and replaced; the desktop window: a bug fixed after two approvals, a second question, closing, a second start, ending it by force; a folder with a space and an accent; a PDF, a picture, an engineering calculation, speech from a virtual microphone, a small picture made on the processor |
+| Ubuntu 22.04 | installed without internet, without Python and without administrator rights except for the libraries; one answer in the terminal |
+| Fedora 45, Arch (December 2026) | Setup, voice files, the check of the files; an answer in the terminal on Fedora |
+| Debian 12 and 13, Ubuntu 26.04, Fedora 42, openSUSE Tumbleweed | the programs and the engine start; no complete install was made |
 
-**Not tried:** an NVIDIA, AMD or Intel graphics card; a real microphone (a virtual one was used); Wayland; other distributions; a normal desktop such as GNOME or KDE; ARM processors (there is no package for them).
+The automated tests run on Ubuntu 24.04: 1,725 passed, none failed, and 161 were skipped, most of them for things only Windows has.
 
-@SPEED@
+**Not tried:** an NVIDIA, AMD or Intel graphics card; a real microphone (a virtual one was used); Wayland; a normal desktop such as GNOME or KDE; ARM processors (there is no package for them).
+
+**Speed without a graphics card:** on those small machines the first answer after a start took 12 to 17 minutes, the next one about 2. The engine uses the physical cores, and they have one.
+A laptop with 8 cores needed 3.5 minutes and 18 seconds, measured on Windows. Keep Jarvis open between questions.
 
 ## When something does not work
 
@@ -82,6 +90,7 @@ Tried with the released files or the build before them, on GitHub's machines wit
 |---|---|
 | "Permission denied" when starting Setup | `chmod +x JarvisSetup-3.0.0-Linux-x64` |
 | Setup names a missing library | Install it with the command Setup shows, then click **Install** again |
+| "This system has no certificates" | Install the package `ca-certificates` |
 | `GLIBC_2.35 not found` | The system is too old |
 | No window opens | Read `data/logs/desktop-app.log` in the Jarvis folder. Install Chrome or Chromium |
 | A browser is installed but passed over | Its sandbox does not start there. Jarvis never turns a sandbox off; it tries the next browser |
