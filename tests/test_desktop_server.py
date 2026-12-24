@@ -515,3 +515,18 @@ def test_an_old_message_is_shown_as_it_was_typed(content, said, names):
     """Seen in the packaged app: after a restart Jarvis's own notes stood there as the user's words."""
     from jarvis.desktop.host import as_typed
     assert as_typed(content) == (said, names)
+
+
+def test_an_entry_code_opens_one_page_and_only_once(make_client):
+    c = make_client(ScriptedProvider([]), open_project=False)
+    code = c.app.entry_code()
+    enter = lambda code: c.call("/api/enter", {"code": code}, token=False)
+    status, body, _ = enter(code)
+    assert status == 200 and body["token"] == c.app.token
+    assert enter(code)[0] == 401 and enter("")[0] == 401
+    late = c.app.entry_code()
+    c.app._entry = (late, 0.0)
+    assert enter(late)[0] == 401
+    right = c.app.entry_code()
+    assert enter("guess")[0] == 401 and enter(right)[0] == 401          # a wrong guess ends it, too
+    assert c.call("/api/enter", {"code": c.app.entry_code()}, token=False, host="evil.example")[0] == 421

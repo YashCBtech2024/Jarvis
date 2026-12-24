@@ -60,6 +60,7 @@ class DesktopApp:
                  watch_interval: float = 1.0, config_overrides: dict[str, Any] | None = None,
                  connect: bool = True):
         self.token = token or secrets.token_urlsafe(24)
+        self._entry: tuple[str, float] = ("", 0.0)         # a code that opens one page, and until when
         self.bus = EventBus()
         self.provider_factory = provider_factory
         self.watch_interval = watch_interval
@@ -71,6 +72,18 @@ class DesktopApp:
         self.started = time.time()
         self.sysmap = SystemMap(desktop_home() / "sysmap.db", self.bus.publish)
         self.workspace = Workspace(lambda: self.host.config if self.host else None, self.bus.publish)
+
+    def entry_code(self) -> str:
+        """For the address of the window where other users can read the command lines of programs (Linux). It works once and for
+        two minutes; the page exchanges it for the token, which no command line ever holds."""
+        with self._lock:
+            self._entry = (secrets.token_urlsafe(24), time.monotonic() + 120)
+            return self._entry[0]
+
+    def enter(self, code: str) -> str:
+        with self._lock:
+            (right, until), self._entry = self._entry, ("", 0.0)
+        return self.token if right and time.monotonic() < until and hmac.compare_digest(code.encode(), right.encode()) else ""
 
     def watching(self, change: int) -> None:
         with self._lock:
@@ -197,6 +210,12 @@ def make_handler(app: DesktopApp, port_ref: dict[str, int]):
                 return self._error(421, "unexpected Host header")
             url = urlparse(self.path)
             query = parse_qs(url.query)
+            if url.path == "/api/enter" and "application/json" in (self.headers.get("Content-Type") or ""):
+                try:
+                    token = app.enter(str(self._body().get("code") or ""))
+                except ValueError:
+                    token = ""
+                return self._json({"ok": True, "token": token}) if token else self._error(401, "this entry code was used or is too old")
             if not self._token_ok(query):
                 return self._error(401, "missing or wrong token")
             try:

@@ -2,8 +2,13 @@
 
 const params = new URLSearchParams(location.hash.slice(1));
 if (params.get("token")) sessionStorage.setItem("jarvis-token", params.get("token"));
-export const TOKEN = params.get("token") || sessionStorage.getItem("jarvis-token") || "";
+const code = params.get("once");                     // Linux: a code that works once, because other users can read command lines
 history.replaceState(null, "", location.pathname);   // keep the token out of the visible URL
+if (code) {
+  const r = await fetch("/api/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+  if (r.ok) sessionStorage.setItem("jarvis-token", (await r.json()).token);
+}
+export const TOKEN = params.get("token") || sessionStorage.getItem("jarvis-token") || "";
 
 export async function api(path, body) {
   const opts = { headers: { "X-Jarvis-Token": TOKEN } };

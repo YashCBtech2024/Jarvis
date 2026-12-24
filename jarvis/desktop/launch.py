@@ -221,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             while not stop["now"]:
                 time.sleep(0.5)
         else:
-            window = open_window(server.url)
+            window = open_window(server.url if os.name == "nt" else f"http://127.0.0.1:{server.port}/#once={app.entry_code()}")
             if isinstance(window, subprocess.Popen):
                 # Edge may hand the window to an existing process for this
                 # profile and exit at once; then wait on the profile lock.
