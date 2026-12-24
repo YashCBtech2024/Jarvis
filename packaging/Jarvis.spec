@@ -35,7 +35,8 @@ a = Analysis(
     binaries=pdf_bins,
     # Commands, tools and providers are found by name at run time.
     hiddenimports=collect_submodules("jarvis") + pdf_hidden,
-    excludes=["tkinter", "matplotlib", "numpy", "pandas", "torch", "pytest", "jinja2", "markupsafe", "flask", "werkzeug", "PyInstaller", "pefile", "altgraph", "win32ctypes"],
+    # readline and gdbm are GPL libraries on Linux and are not needed
+    excludes=["readline", "gdbm", "_gdbm", "_dbm", "tkinter", "matplotlib", "numpy", "pandas", "torch", "pytest", "jinja2", "markupsafe", "flask", "werkzeug", "PyInstaller", "pefile", "altgraph", "win32ctypes"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

@@ -2,7 +2,7 @@
   "version": "3.0.0",
   "components": [
     {
-      "id": "vcruntime", "name": "Microsoft Visual C++ runtime", "required": true, "kind": "system",
+      "id": "vcruntime", "os": "windows", "name": "Microsoft Visual C++ runtime", "required": true, "kind": "system",
       "what": "Windows libraries the inference engine is built on. Most computers already have them.",
       "without": "The inference engine cannot start.",
       "licence": "Microsoft software licence terms", "source": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
@@ -10,13 +10,30 @@
       "system_files": ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "vcomp140.dll", "msvcp140_codecvt_ids.dll"], "unpacked": 60000000
     },
     {
-      "id": "engine", "name": "Inference engine (llama.cpp)", "required": true,
+      "id": "engine", "os": "windows", "name": "Inference engine (llama.cpp)", "required": true,
       "what": "Runs the language model on this computer, using the processor.",
       "without": "Jarvis cannot start.",
       "licence": "MIT", "source": "https://github.com/ggml-org/llama.cpp",
       "files": [{"name": "llama-b13171-bin-win-cpu-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
                  "size": 25741203, "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef", "unpack": ["*.dll", "llama-server.exe", "LICENSE*"]}],
       "to": "ml/runtime", "needs": ["llama-server.exe", "llama.dll", "ggml-base.dll"], "unpacked": 90000000, "test": "engine"
+    },
+    {
+      "id": "libraries", "os": "linux", "name": "System libraries (OpenMP, OpenSSL 3)", "required": true, "kind": "system",
+      "what": "Libraries of the Linux system the inference engine is built on. Most computers already have them.",
+      "without": "The inference engine cannot start.",
+      "licence": "GPL with runtime exception (libgomp); Apache-2.0 (OpenSSL)", "source": "https://packages.ubuntu.com/noble/libgomp1",
+      "files": [], "system_files": ["libgomp.so.1", "libstdc++.so.6", "libssl.so.3", "libcrypto.so.3"],
+      "ask_for": "Debian, Ubuntu, Mint:  sudo apt install libgomp1 libssl3\nFedora:  sudo dnf install libgomp openssl-libs\nArch:  sudo pacman -S gcc-libs openssl"
+    },
+    {
+      "id": "engine", "os": "linux", "name": "Inference engine (llama.cpp)", "required": true,
+      "what": "Runs the language model on this computer, using the processor.",
+      "without": "Jarvis cannot start.",
+      "licence": "MIT", "source": "https://github.com/ggml-org/llama.cpp",
+      "files": [{"name": "llama-b13171-bin-ubuntu-x64.tar.gz", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
+                 "size": 23947989, "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b", "unpack": ["*.so", "*.so.*", "llama-server", "LICENSE*"]}],
+      "to": "ml/runtime", "needs": ["llama-server", "libllama.so.1", "libggml-base.so.1"], "unpacked": 60000000, "test": "engine"
     },
     {
       "id": "model", "name": "Language model (Qwen3.5-4B, 4-bit)", "required": true,
@@ -29,7 +46,7 @@
       "to": "ml/models", "needs": ["qwen3.5-4b-instruct-q4_k_m.gguf"], "unpacked": 0, "test": "model"
     },
     {
-      "id": "gpu", "name": "NVIDIA graphics acceleration (CUDA 12.4)", "required": false, "suggest": "nvidia",
+      "id": "gpu", "os": "windows", "name": "NVIDIA graphics acceleration (CUDA 12.4)", "required": false, "suggest": "nvidia",
       "what": "Runs the model on an NVIDIA graphics card. Jarvis was developed on a card with 4 GB of video memory.",
       "without": "Jarvis runs on the processor and is slow: on a laptop, the first answer after a start took over 3 minutes instead of 5 seconds.",
       "licence": "MIT (llama.cpp); NVIDIA CUDA Toolkit EULA (CUDA libraries)", "source": "https://github.com/ggml-org/llama.cpp",
@@ -38,6 +55,17 @@
                 {"name": "cudart-llama-bin-win-cuda-12.4-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-bin-win-cuda-12.4-x64.zip",
                  "size": 391443627, "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6", "unpack": ["*.dll"]}],
       "to": "ml/runtime", "needs": ["ggml-cuda.dll", "cublas64_12.dll", "cublasLt64_12.dll", "cudart64_12.dll"], "unpacked": 900000000, "after": ["engine"], "test": "gpu"
+    },
+    {
+      "id": "gpu", "os": "linux", "name": "NVIDIA graphics acceleration (CUDA 12.8)", "required": false, "suggest": "nvidia",
+      "what": "Runs the model on an NVIDIA graphics card with at least 4 GB. On Linux this part has not been tried on a real card yet; if it does not work, the processor is used.",
+      "without": "Jarvis runs on the processor and is slow: the first answer after a start can take several minutes.",
+      "licence": "MIT (llama.cpp); NVIDIA CUDA Toolkit EULA (CUDA libraries)", "source": "https://github.com/ggml-org/llama.cpp",
+      "files": [{"name": "llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz",
+                 "size": 231041958, "sha256": "cf3216ad10c759152cefae78fd99ed06c3463a0fbe0ca90d03acf237cf666742", "unpack": ["*.so", "*.so.*", "llama-server", "LICENSE*"]},
+                {"name": "cudart-llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz",
+                 "size": 594373580, "sha256": "ae71fc04fd352174d58f64280ffec8fef0b082e78abab54cf32b711581878699", "unpack": ["*.so", "*.so.*"]}],
+      "to": "ml/runtime", "needs": ["libggml-cuda.so", "libcublas.so.12", "libcublasLt.so.12", "libcudart.so.12"], "unpacked": 1500000000, "after": ["engine"], "test": "gpu"
     },
     {
       "id": "vision", "name": "Pictures and scanned pages", "required": false,
@@ -49,7 +77,7 @@
       "to": "ml/models", "needs": ["mmproj-Qwen3.5-4B-BF16.gguf"], "unpacked": 0
     },
     {
-      "id": "voice", "name": "Voice input (Whisper base)", "required": false,
+      "id": "voice", "os": "windows", "name": "Voice input (Whisper base)", "required": false,
       "what": "Turns speech into text in the message box, without the internet.",
       "without": "The microphone button does not work. Typing is not affected.",
       "licence": "MIT", "source": "https://github.com/ggml-org/whisper.cpp",
@@ -62,6 +90,19 @@
       "to": "ml/voice/models", "needs": ["../runtime/whisper-cli.exe", "ggml-base-q5_1.bin", "ggml-silero-v6.2.0.bin"], "unpacked": 20000000, "test": "voice"
     },
     {
+      "id": "voice", "os": "linux", "name": "Voice input (Whisper base)", "required": false,
+      "what": "Turns speech into text in the message box, without the internet. Recording uses parec or arecord, which most desktops have.",
+      "without": "The microphone button does not work. Typing is not affected.",
+      "licence": "MIT", "source": "https://github.com/ggml-org/whisper.cpp",
+      "files": [{"name": "whisper-bin-ubuntu-x64.tar.gz", "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-ubuntu-x64.tar.gz",
+                 "size": 10413708, "sha256": "a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd", "unpack": ["libggml*.so", "libggml*.so.*", "libwhisper.so*", "whisper-cli"], "to": "ml/voice/runtime"},
+                {"name": "ggml-base-q5_1.bin", "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+                 "size": 59707625, "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"},
+                {"name": "ggml-silero-v6.2.0.bin", "url": "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin",
+                 "size": 885098, "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"}],
+      "to": "ml/voice/models", "needs": ["../runtime/whisper-cli", "ggml-base-q5_1.bin", "ggml-silero-v6.2.0.bin"], "unpacked": 25000000, "test": "voice"
+    },
+    {
       "id": "voice-small", "name": "Voice input, more accurate model (Whisper small)", "required": false,
       "what": "A larger speech model: slower, with fewer mistakes. Needs Voice input.",
       "without": "The base speech model is used.",
@@ -71,7 +112,7 @@
       "to": "ml/voice/models", "needs": ["ggml-small-q5_1.bin"], "unpacked": 0, "after": ["voice"]
     },
     {
-      "id": "images", "name": "Image generation (DreamShaper 8)", "required": false,
+      "id": "images", "os": "windows", "name": "Image generation (DreamShaper 8)", "required": false,
       "what": "Makes pictures from a description, without the internet. Needs an NVIDIA card and the graphics acceleration above.",
       "without": "Jarvis cannot generate pictures.",
       "licence": "MIT (stable-diffusion.cpp); CreativeML OpenRAIL-M (the image model: read its use restrictions)", "source": "https://huggingface.co/Lykon/DreamShaper",
@@ -80,6 +121,17 @@
                 {"name": "DreamShaper_8_pruned.safetensors", "url": "https://huggingface.co/Lykon/DreamShaper/resolve/228d79cb20811466f5c5710aa91f05dabd0b8a14/DreamShaper_8_pruned.safetensors",
                  "size": 2132625894, "sha256": "879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd"}],
       "to": "ml/imagegen/models", "needs": ["../runtime/sd-server.exe", "DreamShaper_8_pruned.safetensors"], "unpacked": 600000000, "after": ["gpu"], "test": "images"
+    },
+    {
+      "id": "images", "os": "linux", "name": "Image generation (DreamShaper 8)", "required": false,
+      "what": "Makes pictures from a description, without the internet. Uses the graphics card through Vulkan. Needs Ubuntu 24.04 or newer.",
+      "without": "Jarvis cannot generate pictures.",
+      "licence": "MIT (stable-diffusion.cpp); CreativeML OpenRAIL-M (the image model: read its use restrictions)", "source": "https://huggingface.co/Lykon/DreamShaper",
+      "files": [{"name": "sd-master-25168e5-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip", "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1254-25168e5/sd-master-25168e5-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip",
+                 "size": 45996493, "sha256": "edbdde9eb410dd92013892469b4bd33f85f58c7bf38caa6d56418640c367dad6", "unpack": ["*.so", "*.so.*", "sd-server", "*.txt"], "to": "ml/imagegen/runtime"},
+                {"name": "DreamShaper_8_pruned.safetensors", "url": "https://huggingface.co/Lykon/DreamShaper/resolve/228d79cb20811466f5c5710aa91f05dabd0b8a14/DreamShaper_8_pruned.safetensors",
+                 "size": 2132625894, "sha256": "879db523c30d3b9017143d56705015e15a2cb5628762c11d086fed9538abd7fd"}],
+      "to": "ml/imagegen/models", "needs": ["../runtime/sd-server", "DreamShaper_8_pruned.safetensors"], "unpacked": 300000000, "test": "images"
     }
   ]
 }

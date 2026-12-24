@@ -24,28 +24,33 @@ def app_root() -> Path:
     return Path(__file__).resolve().parent
 
 
+EXE = ".exe" if os.name == "nt" else ""
+
+
 def main() -> int:
     root = app_root()
+    from jarvis.install import plain_environment
+    plain_environment()
 
     # Keep user data inside the install, never in Windows Temp, so that
     # backing up this folder really does back up everything.
     os.environ.setdefault("JARVIS_HOME", str(root / "data"))
-    os.environ.setdefault("JARVIS_LLAMA_SERVER", str(root / "ml" / "runtime" / "llama-server.exe"))
+    os.environ.setdefault("JARVIS_LLAMA_SERVER", str(root / "ml" / "runtime" / f"llama-server{EXE}"))
 
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
 
     missing = []
-    if not (root / "ml" / "runtime" / "llama-server.exe").is_file():
-        missing.append("the inference runtime (ml/runtime/llama-server.exe)")
+    if not (root / "ml" / "runtime" / f"llama-server{EXE}").is_file():
+        missing.append(f"the inference runtime (ml/runtime/llama-server{EXE})")
     if not any(not f.name.lower().startswith("mmproj") for f in (root / "ml" / "models").glob("*.gguf")):
         missing.append("the model weights (ml/models/*.gguf)")
     if missing:
         print("Jarvis cannot start. This install is missing:")
         for m in missing:
             print("  -", m)
-        print("\nJarvis.exe is only a launcher: the model and the runtime lie in the folder beside it.")
-        print("Start JarvisSetup.exe in that folder. It says what it would download and asks first.")
+        print(f"\nJarvis{EXE} is only a launcher: the model and the runtime lie in the folder beside it.")
+        print(f"Start JarvisSetup{EXE} in that folder. It says what it would download and asks first.")
         print(f"\nLooked in: {root}")
         return 1
 

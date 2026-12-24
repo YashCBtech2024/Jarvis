@@ -37,6 +37,7 @@ from typing import Any, Callable
 
 from .cad import Mesh
 from .cad_parts import Assembly, signed_volume
+from .install import SETUP
 
 # -- reports ---------------------------------------------------------------
 
@@ -886,7 +887,7 @@ def visual_review(provider, sheet_png: bytes, object_name: str, brief: Brief | N
     """Ask the vision model what the views show, blind first, then told."""
     import time
     if provider is None or not getattr(provider, "supports_vision", False):
-        return {"status": "skipped", "reason": "no vision model loaded (JarvisSetup.exe installs it: the "
+        return {"status": "skipped", "reason": f"no vision model loaded ({SETUP} installs it: the "
                 "Qwen3.5 projector in ml/models enables it)"}
     t0 = time.time()
     try:

@@ -28,6 +28,12 @@ class Window:
             self.tk.iconbitmap(default=sys.executable if getattr(sys, "frozen", False) else str(Path(__file__).parents[1] / "packaging" / "jarvis.ico"))
         except tk.TclError:
             pass
+        if os.name != "nt":
+            ttk.Style().theme_use("clam")
+            picture = engine.here().parent / "packaging" / "jarvis.png"
+            if picture.is_file():
+                self.icon = tk.PhotoImage(file=str(picture))
+                self.tk.iconphoto(True, self.icon)
         self.tk.protocol("WM_DELETE_WINDOW", self.close)
         self.build()
         self.look()
@@ -51,7 +57,7 @@ class Window:
         area.grid(row=3, sticky="nsew", pady=12)
         area.columnconfigure(0, weight=1)
         area.rowconfigure(0, weight=1)
-        self.view = tk.Canvas(area, highlightthickness=0, width=726, background=ttk.Style().lookup("TFrame", "background") or "SystemButtonFace")
+        self.view = tk.Canvas(area, highlightthickness=0, width=726, background=ttk.Style().lookup("TFrame", "background") or ("SystemButtonFace" if os.name == "nt" else "#dcdad5"))
         self.view.grid(row=0, column=0, sticky="nsew")
         rail = ttk.Scrollbar(area, command=self.view.yview)
         rail.grid(row=0, column=1, sticky="ns", padx=(8, 0))
@@ -62,6 +68,8 @@ class Window:
         self.view.bind("<Configure>", lambda e: self.view.itemconfigure(inside, width=e.width))
         self.list.bind("<Configure>", self.fit)
         self.tk.bind_all("<MouseWheel>", lambda e: self.view.yview_scroll(-e.delta // 120, "units") if self.view.yview() != (0.0, 1.0) else None)
+        for button, way in (("<Button-4>", -2), ("<Button-5>", 2)) if os.name != "nt" else ():      # the wheel on Linux
+            self.tk.bind_all(button, lambda e, way=way: self.view.yview_scroll(way, "units") if self.view.yview() != (0.0, 1.0) else None)
         f.rowconfigure(3, weight=1)
         self.sum = ttk.Label(f, wraplength=720, justify="left")
         self.sum.grid(row=4, sticky="w")
@@ -194,8 +202,8 @@ class Window:
     def install(self) -> None:
         todo = self.wanted()
         if not messagebox.askyesno("Jarvis Setup", "Download and install?\n\n" + "\n".join(f"  {c.name}: {engine.size(c.download)}" for c in todo)
-                                   + f"\n\nTogether {engine.size(sum(c.download for c in todo))}, into\n{self.folder}\n\nThe parts come from GitHub, Hugging Face and "
-                                     "Microsoft and have their own licences, named in the list.", parent=self.tk):
+                                   + f"\n\nTogether {engine.size(sum(c.download for c in todo))}, into\n{self.folder}\n\nThe parts come from GitHub{', Hugging Face and Microsoft' if os.name == 'nt' else ' and Hugging Face'} "
+                                     "and have their own licences, named in the list.", parent=self.tk):
             return
 
         def work():
@@ -232,9 +240,9 @@ class Window:
         self.now.config(text="Stopping")
 
     def launch(self) -> None:
-        exe = self.folder / "JarvisDesktop.exe"
+        exe = self.folder / f"JarvisDesktop{engine.EXE}"
         if not exe.is_file():
-            messagebox.showerror("Jarvis Setup", f"JarvisDesktop.exe is not in {self.folder}. Extract the whole Jarvis package again.", parent=self.tk)
+            messagebox.showerror("Jarvis Setup", f"{exe.name} is not in {self.folder}. Extract the whole Jarvis package again.", parent=self.tk)
             return
         env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI", "TCL_", "TK_"))}
         subprocess.Popen([str(exe)], cwd=self.folder, env=env)

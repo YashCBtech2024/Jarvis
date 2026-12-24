@@ -67,9 +67,14 @@ class DesktopApp:
         self.connect = connect
         self.host: ProjectHost | None = None
         self._lock = threading.Lock()
+        self.viewers = 0                           # open pages
         self.started = time.time()
         self.sysmap = SystemMap(desktop_home() / "sysmap.db", self.bus.publish)
         self.workspace = Workspace(lambda: self.host.config if self.host else None, self.bus.publish)
+
+    def watching(self, change: int) -> None:
+        with self._lock:
+            self.viewers += change
 
     # -- projects ------------------------------------------------------------------
 
@@ -530,6 +535,7 @@ def make_handler(app: DesktopApp, port_ref: dict[str, int]):
             self.send_header("Connection", "keep-alive")
             self.end_headers()
             items, gap = app.bus.since(after)
+            app.watching(1)
             try:
                 if gap:
                     self.wfile.write(app.bus.encode(app.bus.last_id, "resync", {"reason": "missed events"}))
@@ -549,6 +555,8 @@ def make_handler(app: DesktopApp, port_ref: dict[str, int]):
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 return
+            finally:
+                app.watching(-1)
 
     return Handler
 

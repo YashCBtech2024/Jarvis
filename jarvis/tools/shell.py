@@ -145,6 +145,9 @@ def shell_argv(shell: str, command: str, python_interpreter: str | None = None) 
         if python_interpreter:
             prefix = f'set "PATH={";".join(_program_folders(python_interpreter))};%PATH%"&'
         return ["cmd", "/c", prefix + command]
+    if python_interpreter and shell in ("bash", "sh", "zsh", "dash"):       # many Linux systems have python3, but no python and no pip
+        prefix = "".join(f'{name}() {{ "$JARVIS_PYTHON" "$@"; }}; ' for name in ("python", "python3"))
+        prefix += "".join(f'{name}() {{ "$JARVIS_PYTHON" -m pip "$@"; }}; ' for name in ("pip", "pip3"))
     return [shell, "-lc", prefix + command]
 
 

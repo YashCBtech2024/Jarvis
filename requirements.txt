@@ -1,8 +1,8 @@
-# What Jarvis and Jarvis Setup need to run from source (Python 3.12, Windows). The versions are those of the released programs.
+# What Jarvis and Jarvis Setup need to run from source (Python 3.12). The versions are those of the released programs.
 rich==15.0.0
 prompt_toolkit==3.0.53
 requests==2.34.2
 psutil==7.2.2
 pillow==13.0.0
 pypdfium2==5.16.0
-pywebview==6.2.1
+pywebview==6.2.1; sys_platform == "win32"

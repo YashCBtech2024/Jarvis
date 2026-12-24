@@ -17,6 +17,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import sys
 import threading
 import time
 from collections import deque
@@ -28,10 +29,44 @@ class CdpError(RuntimeError):
     pass
 
 
+_LINUX = ("google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable", "chromium", "chromium-browser", "brave-browser")
+
+
+def find_browsers(preferred: str = "") -> list[str]:
+    """Every installed Chromium-family browser, best first. On Linux one that is there may refuse to start: Ubuntu lets only
+    programs it knows build their sandbox. Then the next one is tried; the sandbox is never switched off."""
+    if os.name == "nt" or sys.platform == "darwin":
+        one = find_browser(preferred)
+        return [one] if one else []
+    out, seen = [preferred] if preferred and Path(preferred).is_file() else [], set()
+    for name in _LINUX:
+        found = shutil.which(name) or (f"/snap/bin/{name}" if Path(f"/snap/bin/{name}").exists() else "")
+        real = os.path.realpath(found) if found and "/snap/" not in found else found
+        if found and real not in seen:
+            seen.add(real)
+            out.append(found)
+    return out
+
+
+def profile_folder(exe: str) -> str | None:
+    """Where a browser may keep a profile. A snap sees neither the system's temporary folder nor hidden folders; its own it sees."""
+    try:
+        snap = exe.startswith("/snap/") or (os.name != "nt" and os.path.getsize(exe) < 20_000 and b"/snap/bin/" in Path(exe).read_bytes())
+    except OSError:
+        snap = False
+    if not snap:
+        return None
+    own = Path.home() / "snap" / "chromium" / "common"
+    own.mkdir(parents=True, exist_ok=True)
+    return str(own)
+
+
 def find_browser(preferred: str = "") -> str | None:
     """An installed Chromium-family browser: the configured path, Edge, then Chrome."""
     if preferred and Path(preferred).is_file():
         return preferred
+    if sys.platform.startswith("linux"):
+        return next(iter(find_browsers()), None)
     candidates = []
     for env in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
         base = os.environ.get(env)
@@ -161,7 +196,7 @@ class CdpBrowser:
 
     def __init__(self, exe: str, *, extra_args: list[str] | None = None, launch_timeout: float = 20.0,
                  images: bool = False) -> None:
-        self.profile = Path(tempfile.mkdtemp(prefix="jarvis-web-profile-"))
+        self.profile = Path(tempfile.mkdtemp(prefix="jarvis-web-profile-", dir=profile_folder(exe)))
         args = [exe, *CHROMIUM_ARGS, f"--user-data-dir={self.profile}", "--remote-debugging-port=0",
                 *(extra_args or [])]
         if not images:
@@ -171,7 +206,7 @@ class CdpBrowser:
         if os.name == "nt":
             flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     stdin=subprocess.DEVNULL, creationflags=flags)
+                                     stdin=subprocess.DEVNULL, creationflags=flags, start_new_session=os.name != "nt")
         self._pid = self.proc.pid
         port_file = self.profile / "DevToolsActivePort"
         deadline = time.monotonic() + launch_timeout

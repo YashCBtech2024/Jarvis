@@ -11,6 +11,7 @@ and a certain end.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -18,6 +19,7 @@ import time
 from pathlib import Path
 
 TITLE = "Jarvis"
+EXE = ".exe" if os.name == "nt" else ""
 
 
 def find_root() -> Path:
@@ -29,12 +31,19 @@ def find_root() -> Path:
 
 
 def message(text: str, *, error: bool = True, ask: bool = False) -> bool:
-    """A Windows dialog. Returns True for Yes (ask) or OK."""
+    """A dialog. Returns True for Yes (ask) or OK."""
     if os.environ.get("JARVIS_APP_TEST"):           # automated checks read the log instead
         print(f"[dialog] {text}", flush=True)
         return not ask
     if os.name != "nt":
-        print(text, file=sys.stderr)
+        print(text, file=sys.stderr, flush=True)
+        if sys.__stderr__ is not None and sys.__stderr__ is not sys.stderr:       # started in a terminal: say it there, too
+            print(text, file=sys.__stderr__, flush=True)
+        kind = "question" if ask else "error" if error else "info"
+        for cmd in (["zenity", f"--{kind}", f"--title={TITLE}", "--no-markup", "--width=480", f"--text={text}"],
+                    ["kdialog", "--title", TITLE, {"question": "--yesno", "error": "--error", "info": "--msgbox"}[kind], text]):
+            if shutil.which(cmd[0]) and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+                return subprocess.run(cmd, capture_output=True).returncode == 0
         return not ask
     import ctypes
     flags = (0x10 if error else 0x30) | (0x4 | 0x100 if ask else 0) | 0x10000        # icon, Yes/No with No first, front
@@ -74,16 +83,20 @@ def no_console_windows() -> None:
 
 def missing_parts(root: Path) -> list[str]:
     out = []
-    if not (root / "ml" / "runtime" / "llama-server.exe").is_file():
-        out.append(r"the inference runtime (ml\runtime\llama-server.exe)")
+    if not (root / "ml" / "runtime" / f"llama-server{EXE}").is_file():
+        out.append(f"the inference runtime ({Path('ml', 'runtime', 'llama-server' + EXE)})")
     models = root / "ml" / "models"
     if not any(not f.name.lower().startswith("mmproj") for f in models.glob("*.gguf")):
-        out.append(r"the model weights (ml\models\*.gguf)")
+        out.append(f"the model weights ({Path('ml', 'models', '*.gguf')})")
     return out
 
 
 def model_already_running(root: Path) -> bool:
     """Another Jarvis (a terminal, or a window started another way) has this install's model loaded."""
+    if os.name != "nt":
+        import psutil
+        own = str((root / "ml" / "runtime" / "llama-server").resolve())
+        return any(p.info["exe"] == own for p in psutil.process_iter(["exe"]))
     try:
         from jarvis.control import win32
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq llama-server.exe", "/FO", "CSV", "/NH"],
@@ -97,9 +110,11 @@ def model_already_running(root: Path) -> bool:
 
 def main() -> int:
     root = find_root()
+    from jarvis.install import plain_environment
+    plain_environment()
     home = Path(os.environ.setdefault("JARVIS_HOME", str(root / "data")))
     os.environ["JARVIS_ROOT"] = str(root)
-    os.environ.setdefault("JARVIS_LLAMA_SERVER", str(root / "ml" / "runtime" / "llama-server.exe"))
+    os.environ.setdefault("JARVIS_LLAMA_SERVER", str(root / "ml" / "runtime" / f"llama-server{EXE}"))
     os.environ["JARVIS_APP"] = "1"
     argv = sys.argv[1:]
     if argv[:1] == ["--cli"]:
@@ -113,15 +128,15 @@ def main() -> int:
         missing = missing_parts(root) if "--no-model" not in argv else []
         if missing:
             text = ("Jarvis cannot start. This install is missing:\n\n" + "\n".join(f"  - {m}" for m in missing) + f"\n\nLooked in: {root}")
-            setup = root / "JarvisSetup.exe"
+            setup = root / f"JarvisSetup{EXE}"
             if not setup.is_file():
-                message(text + "\n\nJarvisDesktop.exe needs the whole Jarvis folder beside it.")
+                message(text + f"\n\nJarvisDesktop{EXE} needs the whole Jarvis folder beside it.")
             elif message(text + "\n\nOpen Jarvis Setup now? It shows what it would download and asks first.", error=False, ask=True):
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
                 subprocess.Popen([str(setup)], cwd=root, env=env)
             return 1
         from jarvis.desktop import launch
-        if not launch.webview2_version():
+        if os.name == "nt" and not launch.webview2_version():
             print("WebView2 is not installed; using a Microsoft Edge window", flush=True)
         if "--no-model" not in argv and launch.first_instance() and model_already_running(root):
             if not message("Another Jarvis is already running and has the model loaded (a terminal, or a window started "

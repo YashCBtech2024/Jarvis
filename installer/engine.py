@@ -10,12 +10,15 @@ import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
@@ -26,6 +29,8 @@ SPARE = 500_000_000                     # disk space that is left free
 BLOCK = 1 << 20
 TRIES = 6
 QUIET = {"creationflags": 0x08000000} if os.name == "nt" else {}
+SYSTEM = "windows" if os.name == "nt" else "linux"
+EXE = ".exe" if os.name == "nt" else ""
 
 Progress = Callable[[str, int, int], None]          # what, done, of
 
@@ -57,6 +62,8 @@ class Component:
     after: list[str] = field(default_factory=list)
     parts_of: dict[str, Any] | None = None
     system_files: list[str] = field(default_factory=list)
+    ask_for: str = ""
+    os: str = ""
 
     @property
     def download(self) -> int:
@@ -67,9 +74,31 @@ def here() -> Path:
     return Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent.parent) / "installer"
 
 
-def load(path: Path | None = None) -> list[Component]:
+def load(path: Path | None = None, system: str = "") -> list[Component]:
+    """The components for this system (or the named one)."""
     data = json.loads((path or here() / "components.json").read_text(encoding="utf-8"))
-    return [Component(**c) for c in data["components"]]
+    return [Component(**c) for c in data["components"] if c.get("os", system or SYSTEM) == (system or SYSTEM)]
+
+
+def plain_environment() -> None:
+    """Packaged for Linux, the loader points LD_LIBRARY_PATH at the libraries inside this program. The engine must not get those."""
+    if os.name != "nt" and getattr(sys, "frozen", False):
+        before = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+        os.environ.pop("LD_LIBRARY_PATH", None)
+        if before:
+            os.environ["LD_LIBRARY_PATH"] = before
+
+
+def known_libraries() -> set[str]:
+    """The names the Linux loader finds. Empty when the system does not tell."""
+    for tool in ("ldconfig", "/sbin/ldconfig", "/usr/sbin/ldconfig"):
+        try:
+            said = subprocess.run([tool, "-p"], capture_output=True, text=True, errors="replace", timeout=30).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if "=>" in said:
+            return {line.split()[0] for line in said.splitlines() if "=>" in line}
+    return set()
 
 
 def size(n: float) -> str:
@@ -90,6 +119,9 @@ def digest(path: Path, tell: Callable[[int], None] | None = None) -> str:
 
 def absent(root: Path, c: Component) -> list[str]:
     """The files of this component that are not there or have the wrong size."""
+    if c.kind == "system" and os.name != "nt":
+        there = known_libraries()
+        return [n for n in c.system_files if there and n not in there]
     if c.kind == "system":
         system = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
         return [n for n in c.system_files if not (system / n).is_file()]
@@ -247,9 +279,50 @@ def signed_by(path: Path, signer: str) -> bool:
 
 # -- putting it in place ------------------------------------------------------------------------
 
+def unpack_tar(archive: Path, wanted: list[str], target: Path) -> list[Path]:
+    """Like unpack. A link inside the archive (libx.so -> libx.so.1) stays one where the disk can hold links, else it is a copy."""
+    out, links = [], []
+    try:
+        with tarfile.open(archive, "r:gz") as t:
+            for m in t:
+                name = PurePosixPath(m.name).name
+                if not (m.isfile() or m.issym()) or not name or not any(fnmatch.fnmatch(name.lower(), w.lower()) for w in wanted):
+                    continue
+                if m.issym():
+                    links.append((name, m.linkname))
+                    continue
+                new = target / (name + ".new")
+                with t.extractfile(m) as a, open(new, "wb") as b:
+                    shutil.copyfileobj(a, b, BLOCK)
+                new.chmod(0o755 if m.mode & stat.S_IXUSR else 0o644)
+                _replace(new, target / name)
+                out.append(target / name)
+    except (tarfile.TarError, EOFError, zlib.error) as exc:
+        raise Problem(f"{archive.name} is damaged: {exc}") from exc
+    ready, waiting = {p.name for p in out}, links
+    while now := [x for x in waiting if x[1] in ready]:              # a link may point to a link; only names in the same folder count
+        for name, to in now:
+            new = target / (name + ".new")
+            new.unlink(missing_ok=True)
+            try:
+                os.symlink(to, new)
+            except OSError:
+                shutil.copy2(target / to, new)
+            _replace(new, target / name)
+            out.append(target / name)
+            ready.add(name)
+        waiting = [x for x in waiting if x[0] not in ready]
+    return out
+
+
 def unpack(archive: Path, wanted: list[str], target: Path) -> list[Path]:
     """The wanted files, without their folders. Each is complete before it replaces an older one."""
     target.mkdir(parents=True, exist_ok=True)
+    if archive.name.endswith((".tar.gz", ".tgz")):
+        out = unpack_tar(archive, wanted, target)
+        if not out:
+            raise Problem(f"{archive.name} holds none of the expected files")
+        return out
     out = []
     try:
         with zipfile.ZipFile(archive) as z:
@@ -260,6 +333,7 @@ def unpack(archive: Path, wanted: list[str], target: Path) -> list[Path]:
                 new = target / (name + ".new")
                 with z.open(info) as a, open(new, "wb") as b:
                     shutil.copyfileobj(a, b, BLOCK)
+                _mode(new, info)
                 _replace(new, target / name)
                 out.append(target / name)
     except zipfile.BadZipFile as exc:
@@ -267,6 +341,12 @@ def unpack(archive: Path, wanted: list[str], target: Path) -> list[Path]:
     if not out:
         raise Problem(f"{archive.name} holds none of the expected files")
     return out
+
+
+def _mode(path: Path, info: zipfile.ZipInfo) -> None:
+    """Programs stay programs: a ZIP made on Linux says which files may be started."""
+    if os.name != "nt" and (info.external_attr >> 16) & stat.S_IXUSR:
+        path.chmod(0o755)
 
 
 def _replace(new: Path, old: Path) -> None:
@@ -302,6 +382,8 @@ def join(first: Path, others: list[Path], whole: dict[str, Any], target: Path, t
 
 
 def install(root: Path, c: Component, tell: Progress = lambda *_: None, stop: Callable[[], bool] = lambda: False, wait: float = 2.0) -> None:
+    if c.kind == "system" and not c.files:
+        raise Problem(f"Not on this system: {', '.join(absent(root, c))}. Setup cannot install system packages. Do it with:\n{c.ask_for}\nThen start Setup again.")
     folder = root / DOWNLOADS
     got = [fetch(f, folder, tell, stop, wait) for f in c.files]
     if stop():
@@ -364,18 +446,18 @@ def _runs(exe: Path, *args: str, find: str = "") -> str:
 
 def test(root: Path, c: Component) -> str:
     """'' when the component works."""
-    run = root / "ml" / "runtime" / "llama-server.exe"
+    run = root / "ml" / "runtime" / f"llama-server{EXE}"
     if c.test == "engine":
         return _runs(run, "--version")
     if c.test == "gpu":
         return "" if not _runs(run, "--list-devices", find="CUDA0") else "no NVIDIA card was found by the engine; it will use the processor (a newer driver may help)"
     if c.test == "voice":
-        return _runs(root / "ml" / "voice" / "runtime" / "whisper-cli.exe", "--help", find="usage")
+        return _runs(root / "ml" / "voice" / "runtime" / f"whisper-cli{EXE}", "--help", find="usage")
     if c.test == "images":
         old = os.environ["PATH"]
         os.environ["PATH"] = f"{run.parent}{os.pathsep}{old}"            # it shares the CUDA libraries of the engine
         try:
-            return _runs(root / "ml" / "imagegen" / "runtime" / "sd-server.exe", "--help", find="usage")
+            return _runs(root / "ml" / "imagegen" / "runtime" / f"sd-server{EXE}", "--help", find="usage")
         finally:
             os.environ["PATH"] = old
     return ""
@@ -387,7 +469,7 @@ def try_model(root: Path, tell: Progress = lambda *_: None, stop: Callable[[], b
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    exe = root / "ml" / "runtime" / "llama-server.exe"
+    exe = root / "ml" / "runtime" / f"llama-server{EXE}"
     log = root / "ml" / "setup-test.log"
     with open(log, "wb") as out:
         p = subprocess.Popen([str(exe), "-m", str(root / "ml" / "models" / model), "--host", "127.0.0.1", "--port", str(port), "-c", "2048", "-ngl", "99"],
@@ -440,12 +522,36 @@ def place_program(root: Path, payload: Path) -> list[str]:
             new = target.with_name(target.name + ".new")
             with z.open(info) as a, open(new, "wb") as b:
                 shutil.copyfileobj(a, b, BLOCK)
+            _mode(new, info)
             _replace(new, target)
             out.append(rel.as_posix())
     return out
 
 
+def menu_entry(root: Path) -> str:
+    """Linux: Jarvis in the menu of the desktop, and the command `jarvis`, for this user only."""
+    quoted = "".join("\\" + ch if ch in '"`$\\' else ch for ch in str(root / "JarvisDesktop")).replace("%", "%%").replace("\\", "\\\\")
+    base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    command = Path.home() / ".local" / "bin" / "jarvis"
+    try:
+        (base / "applications").mkdir(parents=True, exist_ok=True)
+        (base / "applications" / "jarvis.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Jarvis\nComment=A local assistant for code, documents and engineering\n"
+            f'Exec="{quoted}"\nIcon={root / "packaging" / "jarvis.png"}\nTerminal=false\nCategories=Development;Utility;\n', encoding="utf-8")
+        command.parent.mkdir(parents=True, exist_ok=True)
+        if command.is_symlink() and Path(os.readlink(command)).name == "Jarvis":
+            command.unlink()
+        if command.exists() or command.is_symlink():
+            return f"{command} belongs to another program and was left alone"
+        command.symlink_to(root / "Jarvis")
+    except OSError as exc:
+        return str(exc)
+    return ""
+
+
 def shortcut(root: Path) -> str:
+    if os.name != "nt":
+        return menu_entry(root)
     script = root / "packaging" / "install_shortcuts.ps1"
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], capture_output=True, text=True, **QUIET)
     return "" if r.returncode == 0 else (r.stderr.strip() or "the shortcuts could not be made")[:300]

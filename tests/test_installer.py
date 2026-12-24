@@ -3,6 +3,8 @@ import hashlib
 import http.server
 import io
 import json
+import os
+import tarfile
 import threading
 import zipfile
 
@@ -130,6 +132,69 @@ def test_only_the_wanted_files_come_out_of_an_archive_and_none_leaves_the_folder
     assert not list((tmp_path / "ml/downloads").iterdir()) and not list(tmp_path.parent.glob("evil*")) and not engine.absent(tmp_path, c)
 
 
+def tarred(**files):
+    """name=bytes is a program, name=str a link to that name."""
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w:gz") as t:
+        for name, data in files.items():
+            m = tarfile.TarInfo(name)
+            if isinstance(data, str):
+                m.type, m.linkname = tarfile.SYMTYPE, data
+                t.addfile(m)
+            else:
+                m.size, m.mode = len(data), 0o755
+                t.addfile(m, io.BytesIO(data))
+    return b.getvalue()
+
+
+def test_a_linux_archive_keeps_its_links_and_leaves_no_folder(web, tmp_path):
+    z = tarred(**{"x/liba.so": "liba.so.1", "x/liba.so.1": "liba.so.1.2", "x/liba.so.1.2": b"lib", "x/run": b"run", "x/evil.so": "/etc/passwd",
+                  "x/up.so": "../../up.so", "../../out.so": b"o", "x/readme": b"r"})
+    c = part([entry(web, "a.tar.gz", z, unpack=["*.so", "*.so.*", "run"])], needs=["run", "liba.so"])
+    engine.install(tmp_path, c)
+    place = tmp_path / "ml/x"
+    assert sorted(p.name for p in place.iterdir()) == ["liba.so", "liba.so.1", "liba.so.1.2", "out.so", "run"]
+    assert (place / "liba.so").read_bytes() == b"lib" and engine.damaged(tmp_path) == [] and (os.name == "nt" or os.access(place / "run", os.X_OK))
+    Host.files["bad.tar.gz"] = z[:-30]
+    with pytest.raises(engine.Problem, match="damaged"):
+        engine.install(tmp_path, part([entry(web, "bad.tar.gz", z[:-30], unpack=["*"])]))
+
+
+def test_missing_system_libraries_are_named_with_the_command(tmp_path, monkeypatch):
+    c = next(c for c in engine.load(system="linux") if c.id == "libraries")
+    monkeypatch.setattr(engine, "absent", lambda root, c: ["libgomp.so.1"])
+    with pytest.raises(engine.Problem, match="(?s)libgomp.so.1.*sudo apt install"):
+        engine.install(tmp_path, c)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux menus")
+def test_the_menu_entry_and_the_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path)), monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    root = tmp_path / 'My $Jar"vis 100%'
+    root.mkdir()
+    (root / "Jarvis").write_text("#!/bin/sh\n"), (root / "JarvisDesktop").write_text("#!/bin/sh\n")
+    assert engine.shortcut(root) == "" and engine.shortcut(root) == ""
+    assert (tmp_path / ".local/bin/jarvis").resolve() == (root / "Jarvis").resolve()
+    line = next(x for x in (tmp_path / ".local/share/applications/jarvis.desktop").read_text().splitlines() if x.startswith("Exec="))
+    assert line == 'Exec="' + str(tmp_path) + r'/My \\$Jar\\"vis 100%%/JarvisDesktop"'
+    (tmp_path / ".local/bin/jarvis").unlink(), (tmp_path / ".local/bin/jarvis").write_text("mine")
+    assert "left alone" in engine.shortcut(root) and (tmp_path / ".local/bin/jarvis").read_text() == "mine"
+
+
+def test_the_terminal_asks_before_every_download(web, tmp_path, monkeypatch, capsys):
+    a, o = part([entry(web, "a.bin", BODY)]), part([entry(web, "o.bin", b"o")], id="o", required=False)
+    monkeypatch.setattr(engine, "load", lambda path=None: [a, o])
+    monkeypatch.setattr(engine, "try_model", lambda *a, **k: "")
+    made = []
+    monkeypatch.setattr(engine, "shortcut", lambda root: made.append(root) or "")
+    monkeypatch.setattr("sys.stdin", type("T", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr("sys.argv", ["setup", "--folder", str(tmp_path), "--terminal"])
+    for answers, code, asked, menus in ((["n", "n"], 2, [], 0), (["n", "y", "n"], 0, ["a.bin"], 0), (["y", "y", "y"], 0, ["a.bin", "o.bin"], 1)):
+        monkeypatch.setattr("builtins.input", lambda _="", left=iter(answers): next(left))
+        assert command.main() == code and [n for n, _ in Host.asked] == asked and len(made) == menus
+    assert "Without it" in capsys.readouterr().out
+
+
 def test_a_file_in_parts_is_joined_and_checked_as_a_whole(web, tmp_path):
     parts = [entry(web, "m.part1", BODY[:3_000_000]), entry(web, "m.part2", BODY[3_000_000:])]
     whole = {"name": "m.gguf", "size": len(BODY), "sha256": sha(BODY)}
@@ -175,10 +240,12 @@ def test_the_program_never_touches_the_users_data(tmp_path):
     assert (root / "data/memory.db").read_bytes() == b"mine" and not (tmp_path / "out.txt").exists()
 
 
-def test_the_list_of_components_is_sound():
-    parts = engine.load()
+@pytest.mark.parametrize("system, first", [("windows", "vcruntime"), ("linux", "libraries")])
+def test_the_list_of_components_is_sound(system, first):
+    parts = engine.load(system=system)
     ids = [c.id for c in parts]
-    assert {c.id for c in parts if c.required} == {"vcruntime", "engine", "model"} and len(set(ids)) == len(ids)
+    assert {c.id for c in parts if c.required} == {first, "engine", "model"} and len(set(ids)) == len(ids)
+    assert not any(n.endswith((".exe", ".dll")) for c in parts for n in c.needs) or system == "windows"
     for c in parts:
         assert c.what and c.without and c.licence and c.source.startswith("https://") and set(c.after) <= set(ids[:ids.index(c.id)])
         for f in c.files:

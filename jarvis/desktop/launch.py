@@ -9,6 +9,9 @@ The window is a web view of the local server. In order of preference:
    no history, no sign-in. Present on every Windows 10/11 machine.
 3. The default browser (any OS), as a fallback.
 
+On Linux it is 2 with any Chromium-family browser, then 3. When the page in the default browser is closed, Jarvis ends a
+few minutes later: a program without a window must not keep the model in memory.
+
 When the window closes, the backend shuts down: the agent's model process,
 background jobs and the watcher stop with it.
 """
@@ -71,7 +74,17 @@ def last_project() -> str:
 def first_instance() -> bool:
     """One window per Jarvis home: a second one would start a second model on the same graphics card."""
     global _instance, _first
-    if os.name != "nt" or _instance is not None:
+    if _instance is not None:
+        return _first
+    if os.name != "nt":
+        import fcntl
+        folder = desktop_home()
+        folder.mkdir(parents=True, exist_ok=True)
+        _instance = open(folder / "instance.lock", "a")          # the system lets go of it when this process ends
+        try:
+            fcntl.flock(_instance, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            _first = False
         return _first
     import ctypes
     import hashlib
@@ -94,6 +107,8 @@ def _remember_window() -> None:
 def show_running_window(wait: float = 20.0) -> bool:
     """Bring the window of the Jarvis that is already running to the front. After an impatient second double-click that
     window is still on its way, so it is waited for."""
+    if os.name != "nt":
+        return False
     from ..control import win32
     end = time.monotonic() + wait
     while True:
@@ -109,9 +124,33 @@ def show_running_window(wait: float = 20.0) -> bool:
         time.sleep(0.3)
 
 
+_WINDOW = ["--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
+           "--disable-features=Translate,msEdgeSidebarV2"]
+UNWATCHED = 180.0            # seconds without an open page after which a Jarvis in the default browser ends
+
+
 def open_window(url: str, title: str = "Jarvis") -> subprocess.Popen | None | bool:
     """Show the window. Returns the Edge process, True for pywebview (blocking done), or None."""
-    if os.name != "nt" or webview2_version():
+    if os.name != "nt":
+        from ..web.cdp import find_browsers, profile_folder
+        for exe in find_browsers():
+            place = profile_folder(exe)
+            profile = Path(place, "jarvis-window") if place else desktop_home() / "window-profile"
+            profile.mkdir(parents=True, exist_ok=True)
+            try:
+                p = subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={profile}", *_WINDOW], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                if p.wait(timeout=5):
+                    continue                                     # it is installed, but does not start here
+            except subprocess.TimeoutExpired:
+                pass                                             # still there after 5 seconds: the window is open
+            except OSError:
+                continue
+            return p
+        if not webbrowser.open(url):
+            raise RuntimeError("no web browser was found; install Google Chrome, Chromium or Firefox")
+        return None
+    if webview2_version():
         try:
             import webview  # type: ignore
         except ImportError:
@@ -122,16 +161,14 @@ def open_window(url: str, title: str = "Jarvis") -> subprocess.Popen | None | bo
             window = webview.create_window(title, url, width=1440, height=900, min_size=(960, 600),
                                            background_color="#1a1a18", text_select=True)
             window.events.shown += lambda *_: _remember_window()
-            webview.start(private_mode=False, storage_path=str(store), **({"gui": "edgechromium"} if os.name == "nt" else {}))
+            webview.start(private_mode=False, storage_path=str(store), gui="edgechromium")
             return True
     edge = _edge()
     if edge:
         profile = desktop_home() / "window-profile"
         profile.mkdir(parents=True, exist_ok=True)
         return subprocess.Popen([
-            edge, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1440,900",
-            "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-            "--disable-sync", "--disable-features=Translate,msEdgeSidebarV2",
+            edge, f"--app={url}", f"--user-data-dir={profile}", *_WINDOW,
         ])
     webbrowser.open(url)
     return None
@@ -198,8 +235,14 @@ def main(argv: list[str] | None = None) -> int:
                         time.sleep(1.0)
             elif window is None:
                 print("Opened in your browser. Press Ctrl-C here to stop Jarvis Desktop.", flush=True)
+                seen, last = False, time.monotonic()
                 while not stop["now"]:
                     time.sleep(0.5)
+                    if app.viewers or (app.host and app.host.busy):
+                        seen, last = seen or bool(app.viewers), time.monotonic()
+                    elif seen and time.monotonic() - last > UNWATCHED:
+                        print("The page is closed; Jarvis Desktop ends.", flush=True)
+                        break
     finally:
         server.stop()
     return 0

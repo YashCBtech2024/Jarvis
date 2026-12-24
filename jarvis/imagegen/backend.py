@@ -38,7 +38,8 @@ from typing import Any, Callable
 
 import requests
 
-from ..install import install_root
+from ..install import SETUP, install_root
+from ..winjob import tie
 
 INSTALL_ROOT = install_root()
 IMAGEGEN_DIR = INSTALL_ROOT / "ml" / "imagegen"
@@ -97,9 +98,9 @@ def status() -> dict[str, Any]:
     ok = bool(runtime and models)
     if not runtime:
         why = (f"the image runtime is missing ({IMAGEGEN_DIR / 'runtime' / SERVER_EXE}); "
-               "run JarvisSetup.exe and choose Image generation")
+               f"run {SETUP} and choose Image generation")
     elif not models:
-        why = f"no image model in {IMAGEGEN_DIR / 'models'}; run JarvisSetup.exe and choose Image generation"
+        why = f"no image model in {IMAGEGEN_DIR / 'models'}; run {SETUP} and choose Image generation"
     else:
         why = ""
     return {"available": ok, "reason": why, "runtime": str(runtime or ""),
@@ -282,7 +283,8 @@ class ImageServer:
                 log = subprocess.DEVNULL
             creation = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             self.process = subprocess.Popen(cmd, cwd=str(self.work_dir), env=env, stdout=log,
-                                            stderr=subprocess.STDOUT, creationflags=creation)
+                                            stderr=subprocess.STDOUT, creationflags=creation, start_new_session=os.name != "nt")
+            tie(self.process)
             atexit.register(self.stop)
             deadline = time.time() + STARTUP_TIMEOUT
             while time.time() < deadline:

@@ -1,3 +1,4 @@
+# Tests Jarvis on Linux and builds the Linux files of a release. Nothing is published from here: the files are kept as artifacts of the run.
 name: Linux
 
 on:
@@ -8,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-24.04
@@ -17,9 +22,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements*.txt
-      - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q -p no:cacheprovider --timeout=120 -rf
-        env:
-          PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      - run: pip install -q -r requirements-dev.txt
+      - run: python -m pytest -q -p no:cacheprovider --timeout=180 -rf
+
+  build:
+    runs-on: ubuntu-22.04          # the oldest system the engine runs on: programs built here start on newer ones, not the other way round
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements-dev.txt
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/release/*
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import requests
 
-from ..install import install_root
+from ..install import SETUP, install_root
 from ..winjob import tie
 from .base import ProviderError, TextDelta, ToolCallRequest, TurnDone
 from .openai_compat import OpenAICompatProvider
@@ -146,14 +146,14 @@ class LlamaCppProvider(OpenAICompatProvider):
         if not self.model_path.is_file():
             raise ProviderError(
                 f"No model weights at {self.model_path}.\n"
-                "Run JarvisSetup.exe in the Jarvis folder (from source: python -m installer)."
+                f"Run {SETUP} in the Jarvis folder (from source: python -m installer)."
             )
 
         exe = Path(server_path) if server_path else find_runtime(root)
         if not exe or not exe.is_file():
             raise ProviderError(
                 "The local inference runtime is missing.\n"
-                "Run JarvisSetup.exe in the Jarvis folder (from source: python -m installer)."
+                f"Run {SETUP} in the Jarvis folder (from source: python -m installer)."
             )
         self.server_path = exe
         self.n_ctx = n_ctx
@@ -227,7 +227,8 @@ class LlamaCppProvider(OpenAICompatProvider):
             # As a variable, because an older runtime would refuse to start with an option it does not know.
             env.setdefault("LLAMA_ARG_CACHE_RAM", str(max(0, int(self.prompt_cache_mb))))
         self.process = subprocess.Popen(
-            cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=creation, env=env
+            cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=creation, env=env,
+            start_new_session=os.name != "nt",      # else Ctrl+C in the terminal ends the model, too
         )
         tie(self.process)            # a crash of Jarvis must not leave 5 GB of model running
         atexit.register(self.stop)

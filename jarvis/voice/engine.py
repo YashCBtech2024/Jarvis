@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..install import install_root
+from ..install import EXE, SETUP, install_root
 from ..winjob import tie
 
 LANGUAGES = {"auto": "Detect automatically", "en": "English", "hi": "Hindi", "mr": "Marathi", "bn": "Bengali", "gu": "Gujarati", "ta": "Tamil",
@@ -50,7 +50,7 @@ def folder() -> Path:
 
 
 def program() -> Path | None:
-    return next(iter(sorted((folder() / "runtime").rglob("whisper-cli.exe"))), None) if (folder() / "runtime").is_dir() else None
+    return next(iter(sorted((folder() / "runtime").rglob(f"whisper-cli{EXE}"))), None) if (folder() / "runtime").is_dir() else None
 
 
 def models() -> list[dict[str, str]]:
@@ -62,7 +62,7 @@ def status() -> dict[str, Any]:
     exe, have = program(), models()
     missing = [what for what, there in (("no speech program", exe), ("no speech model", have)) if not there]
     return {"ready": not missing, "models": have, "languages": LANGUAGES,
-            "error": f"Speech recognition is not installed yet ({' and '.join(missing)}). Run JarvisSetup.exe in the Jarvis folder "
+            "error": f"Speech recognition is not installed yet ({' and '.join(missing)}). Run {SETUP} in the Jarvis folder "
                      "(from source: python -m installer) and choose Voice input." if missing else ""}
 
 

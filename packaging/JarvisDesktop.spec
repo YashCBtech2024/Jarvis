@@ -27,10 +27,10 @@ a = Analysis(
     pathex=[ROOT],
     datas=[(os.path.join(ROOT, "jarvis", "desktop", "web"), os.path.join("jarvis", "desktop", "web"))] + datas,
     binaries=binaries,
-    hiddenimports=collect_submodules("jarvis") + hidden + ["clr", "PIL.Image", "PIL.ImageOps", "PIL.PngImagePlugin",
+    hiddenimports=collect_submodules("jarvis") + hidden + (["clr"] if os.name == "nt" else []) + ["PIL.Image", "PIL.ImageOps", "PIL.PngImagePlugin",
                                                          "PIL.JpegImagePlugin", "PIL.WebPImagePlugin", "PIL.BmpImagePlugin",
                                                          "PIL.GifImagePlugin", "PIL.TiffImagePlugin"],
-    excludes=["tkinter", "matplotlib", "numpy", "pandas", "torch", "pytest", "jinja2", "markupsafe", "flask", "werkzeug", "PyInstaller", "pefile", "altgraph", "win32ctypes", "PyQt5", "PyQt6", "PySide2", "PySide6", "gi", "cefpython3"],
+    excludes=["readline", "gdbm", "_gdbm", "_dbm", "tkinter", "matplotlib", "numpy", "pandas", "torch", "pytest", "jinja2", "markupsafe", "flask", "werkzeug", "PyInstaller", "pefile", "altgraph", "win32ctypes", "PyQt5", "PyQt6", "PySide2", "PySide6", "gi", "cefpython3"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

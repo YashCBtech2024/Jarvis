@@ -1,4 +1,4 @@
-"""A child process that ends when Jarvis ends, however Jarvis ends (Windows job object).
+"""A child process that ends when Jarvis ends, however Jarvis ends (Windows job object; elsewhere a small shell that waits).
 
 Closing the window stops the model server in the ordinary way. This is for the other ways: a crash, the Task Manager,
 a logoff. Only processes passed to `tie` are in the job; applications opened for the user are never in it."""
@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import ctypes as C
 import os
+import subprocess
+import threading
 
 _job = None
+_GUARD = 'while kill -0 "$1" 2>/dev/null; do kill -0 "$2" 2>/dev/null || exit 0; sleep 1; done; kill -9 "$2" 2>/dev/null'
 
 
 class _Basic(C.Structure):
@@ -24,7 +27,13 @@ def tie(process) -> bool:
     """Let `process` (a subprocess.Popen) end together with this one. False when Windows refuses; nothing else changes."""
     global _job
     if os.name != "nt":
-        return False
+        try:
+            guard = subprocess.Popen(["sh", "-c", _GUARD, "jarvis-guard", str(os.getpid()), str(process.pid)], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            return False
+        threading.Thread(target=guard.wait, daemon=True).start()          # collects it when it has ended
+        return True
     try:
         k = C.WinDLL("kernel32", use_last_error=True)
         k.CreateJobObjectW.restype = C.c_void_p

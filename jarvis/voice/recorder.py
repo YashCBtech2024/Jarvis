@@ -1,4 +1,5 @@
 """The microphone, through Windows' own wave-in functions (winmm, by ctypes). No package, no browser permission prompt.
+On Linux through the recording program of the sound system: parec (PulseAudio, PipeWire), else arecord (ALSA).
 
 The desktop window could record by itself, but its address has a new port at every start, and a browser engine asks for
 the microphone again for every new address. The backend runs on the same computer, so it records instead. Sound is
@@ -10,6 +11,8 @@ from __future__ import annotations
 import array
 import ctypes as C
 import os
+import shutil
+import subprocess
 import threading
 import time
 from typing import Any
@@ -32,6 +35,10 @@ _TEXT = {
     IN_USE: "The microphone is being used by another program. Close it there and try again.",
     FAILED: "The microphone could not be started.",
 }
+
+if os.name != "nt":
+    _TEXT[NO_DEVICE] = "No microphone was found. Connect one, or choose one in the sound settings."
+    _TEXT[DENIED] = "The system does not allow the use of the microphone."
 
 
 class MicError(Exception):
@@ -72,6 +79,8 @@ def _winmm():
 
 def devices() -> list[str]:
     """The names of the microphones Windows offers now (it cuts them at 31 characters)."""
+    if os.name != "nt":
+        return _linux_devices()
     try:
         m = _winmm()
     except (MicError, OSError):
@@ -82,6 +91,30 @@ def devices() -> list[str]:
         if m.waveInGetDevCapsW(i, C.byref(caps), C.sizeof(caps)) == 0:
             out.append(caps.name)
     return out
+
+
+def _said(*cmd: str) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=10, stdin=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _linux_devices() -> list[str]:
+    if shutil.which("parec") and shutil.which("pactl"):
+        rows = [line.split("\t") for line in _said("pactl", "list", "short", "sources").splitlines()]
+        return [r[1] for r in rows if len(r) > 1 and not r[1].endswith(".monitor")]
+    if shutil.which("arecord"):
+        return ["Microphone"] if "card " in _said("arecord", "-l") else []
+    return []
+
+
+def _linux_command(device: str) -> list[str]:
+    if shutil.which("parec") and shutil.which("pactl"):
+        return ["parec", "--format=s16le", f"--rate={RATE}", "--channels=1", "--latency-msec=50", *([f"--device={device}"] if device else [])]
+    if shutil.which("arecord"):
+        return ["arecord", "-q", "-t", "raw", "-f", "S16_LE", "-r", str(RATE), "-c", "1"]
+    raise MicError(FAILED, "install pulseaudio-utils or alsa-utils: they hold the recording program")
 
 
 def access_allowed() -> bool:
@@ -156,7 +189,45 @@ class Recorder:
             return names.index(self.device)
         return _MAPPER
 
+    def _record(self) -> None:
+        """Linux: another program records and we read what it writes."""
+        p = None
+        try:
+            cmd, there = _linux_command(self.device), devices()
+            if not there:
+                raise MicError(NO_DEVICE)
+            if self.device and self.device not in there:
+                raise MicError(NO_DEVICE, f"the chosen microphone, {self.device}, is not connected")
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            watch = threading.Thread(target=lambda: (self._halt.wait(), p.terminate()), daemon=True)
+            watch.start()
+            quiet = threading.Timer(8, lambda: None if self._pcm else p.terminate())
+            quiet.start()
+            while block := p.stdout.read(_BLOCK):
+                self._take(block)
+                self._ready.set()
+                if self.full:
+                    break
+            quiet.cancel()
+            if not self._halt.is_set() and not self.full:
+                said = p.stderr.read().decode("utf-8", errors="replace").strip()
+                raise MicError(IN_USE if "busy" in said.lower() else FAILED, said[-200:] or "it stopped delivering sound; was it disconnected?")
+        except MicError as exc:
+            self._fault, self.error = exc, str(exc)
+        except OSError as exc:
+            self._fault = MicError(FAILED, str(exc))
+            self.error = str(self._fault)
+        finally:
+            self._halt.set()
+            if p is not None:
+                p.terminate()
+                p.wait()
+            self.level = 0.0
+            self._ready.set()
+
     def _run(self) -> None:
+        if os.name != "nt":
+            return self._record()
         handle, headers, buffers, m = C.c_void_p(), [], [], None
         try:
             m = _winmm()

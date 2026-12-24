@@ -168,7 +168,7 @@ def test_time_spent_waiting_for_the_user_does_not_count():
 
 def test_a_command_that_failed_three_times_may_run_again_after_a_fix(cfg, project):
     (project / "chk.py").write_text("import pathlib,sys\nsys.exit('bad' if not pathlib.Path('ok.txt').exists() else 0)\n")
-    cmd = {"command": f'& "{sys.executable}" chk.py'}
+    cmd = {"command": f'{"& " if sys.platform == "win32" else ""}"{sys.executable}" chk.py'}
     turns = [tool_turn("run_command", cmd), tool_turn("read_file", {"path": "chk.py"}), tool_turn("run_command", cmd),
              tool_turn("write_file", {"path": "ok.txt", "content": "1"}), tool_turn("run_command", cmd), text_turn("fixed")]
     agent = make_agent(cfg, ScriptedProvider(turns))

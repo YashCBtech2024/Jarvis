@@ -463,13 +463,21 @@ class PlaywrightBackend:
 
 class CdpBackend:
     name = "cdp"
+    started_before = ""
 
     def __init__(self, *, executable: str | None, allow_private: bool, images: bool, timeout_s: float) -> None:
-        from .cdp import CdpBrowser, find_browser
-        exe = find_browser(executable or "")
-        if not exe:
+        from .cdp import CdpBrowser, CdpError, find_browsers
+        there = sorted(find_browsers(executable or ""), key=lambda e: e != CdpBackend.started_before)
+        if not there:
             raise BrowserDied("no Edge or Chrome installation was found")
-        self.b = CdpBrowser(exe, images=images)
+        for n, exe in enumerate(there, 1):
+            try:
+                self.b = CdpBrowser(exe, images=images)
+                break
+            except (CdpError, OSError):
+                if n == len(there):
+                    raise
+        CdpBackend.started_before = exe
         self.launched_with = exe
         self.pids = {self.b.pid}
         self.blocked_local = 0

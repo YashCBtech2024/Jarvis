@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..install import SETUP
 from .base import (  # noqa: F401
     Provider,
     ProviderError,
@@ -50,7 +51,7 @@ def build_provider(config) -> Provider:
             if not found:
                 raise ProviderError(
                     "No model weights found. Jarvis keeps its own weights in "
-                    "ml/models/.\nRun JarvisSetup.exe in the Jarvis folder (from source: python -m installer)."
+                    f"ml/models/.\nRun {SETUP} in the Jarvis folder (from source: python -m installer)."
                 )
             weights = found[0]
         proj = str(config.get("vision_projector") or "").strip()

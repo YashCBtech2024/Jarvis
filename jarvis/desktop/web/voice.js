@@ -125,7 +125,7 @@ export async function voiceSettings() {
     return s;
   };
   const language = pick(Object.entries(r.engine.languages), r.settings.language || "auto");
-  const device = pick([["", "Windows default"], ...r.microphone.devices.map((d) => [d, d])], r.settings.device);
+  const device = pick([["", "System default"], ...r.microphone.devices.map((d) => [d, d])], r.settings.device);
   const model = pick([["", `Default: ${r.engine.models[0]?.name || "none installed"}`], ...r.engine.models.map((m) => [m.id, m.name])], r.settings.model);
   const row = (label, field, help) => el("label", { class: "form-row" }, el("span", { text: label }), el("span", {}, field, help ? el("small", { class: "muted", text: help }) : null));
   const body = el("div", { class: "form" },

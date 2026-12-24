@@ -11,8 +11,8 @@ payload = os.environ.get("JARVIS_PAYLOAD", "")
 a = Analysis(
     [os.path.join(ROOT, "packaging", "setup_entry.py")],
     pathex=[ROOT],
-    datas=[(os.path.join(ROOT, "installer", "components.json"), "installer")] + ([(payload, "payload")] if payload else []),
-    excludes=["jarvis", "matplotlib", "numpy", "pandas", "torch", "pytest", "PIL", "webview", "clr", "rich", "prompt_toolkit", "requests", "psutil"],
+    datas=[(os.path.join(ROOT, "installer", "components.json"), "installer"), (os.path.join(ROOT, "packaging", "jarvis.png"), "packaging")] + ([(payload, "payload")] if payload else []),
+    excludes=["readline", "gdbm", "_gdbm", "_dbm", "jarvis", "matplotlib", "numpy", "pandas", "torch", "pytest", "PIL", "webview", "clr", "rich", "prompt_toolkit", "requests", "psutil"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

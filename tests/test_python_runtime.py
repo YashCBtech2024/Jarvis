@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace
 
 from jarvis import python_runtime
@@ -5,7 +6,7 @@ from jarvis.tools import shell
 
 
 def test_project_virtual_environment_is_preferred(tmp_path, monkeypatch):
-    venv_python = tmp_path / ".venv" / "Scripts" / "python.exe"
+    venv_python = tmp_path / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     venv_python.parent.mkdir(parents=True)
     venv_python.write_bytes(b"placeholder")
     monkeypatch.setattr(python_runtime.sys, "frozen", True, raising=False)
@@ -64,6 +65,8 @@ def test_run_command_uses_resolved_interpreter(ctx, monkeypatch):
     assert result.ok
     assert "resolved" in result.content
 
+    if os.name != "nt":
+        return
     result_exe = shell.RunCommand().run(ctx, {"command": "python.exe -c \"print('resolved exe')\""})
     assert result_exe.ok
     assert "resolved exe" in result_exe.content
