@@ -24,6 +24,7 @@ Conversations, memory, settings and logs are in `data\` inside the Jarvis folder
 - Text in files and web pages can try to give a language model instructions. Jarvis treats it as content, but a small model can be misled. Be careful with projects you do not trust.
 
 The model server and the desktop backend listen on `127.0.0.1` only, and the desktop needs a token made anew at each start.
+On Linux other users can see the command lines of programs, so the window gets a code instead that works once and for two minutes, and exchanges it for the token.
 
 ## Downloads
 

@@ -24,7 +24,7 @@
       "without": "The inference engine cannot start.",
       "licence": "GPL with runtime exception (libgomp); Apache-2.0 (OpenSSL)", "source": "https://packages.ubuntu.com/noble/libgomp1",
       "files": [], "system_files": ["libgomp.so.1", "libstdc++.so.6", "libssl.so.3", "libcrypto.so.3"],
-      "ask_for": "Debian, Ubuntu, Mint:  sudo apt install libgomp1 libssl3\nFedora:  sudo dnf install libgomp openssl-libs\nArch:  sudo pacman -S gcc-libs openssl"
+      "ask_for": "Debian, Ubuntu, Mint:  sudo apt install libgomp1 libssl3\nFedora:  sudo dnf install libgomp 'libssl.so.3()(64bit)'\nArch:  sudo pacman -S gcc-libs\nopenSUSE:  sudo zypper install libgomp1 libopenssl3"
     },
     {
       "id": "engine", "os": "linux", "name": "Inference engine (llama.cpp)", "required": true,

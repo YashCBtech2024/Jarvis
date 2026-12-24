@@ -102,6 +102,18 @@ def known_libraries() -> set[str]:
     return set()
 
 
+def lend_libraries(root: Path, names: list[str]) -> None:
+    """Newer systems (Fedora 45, Arch) have only OpenSSL 4. Packaged, this program contains the OpenSSL 3 the engine needs: a copy beside
+    the engine is found by it alone. It uses OpenSSL for downloads only, which Jarvis never asks it for."""
+    mine = Path(getattr(sys, "_MEIPASS", "") or "")
+    pair = ("libssl.so.3", "libcrypto.so.3")                         # always both, so that they fit each other
+    if mine.is_absolute() and set(names) & set(pair) and all((mine / n).is_file() for n in pair):
+        folder = root / "ml" / "runtime"
+        folder.mkdir(parents=True, exist_ok=True)
+        for n in pair:
+            shutil.copyfile(mine / n, folder / n)
+
+
 def size(n: float) -> str:
     return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
@@ -122,7 +134,7 @@ def absent(root: Path, c: Component) -> list[str]:
     """The files of this component that are not there or have the wrong size."""
     if c.kind == "system" and os.name != "nt":
         there = known_libraries()
-        return [n for n in c.system_files if there and n not in there]
+        return [n for n in c.system_files if there and n not in there and not (root / "ml" / "runtime" / n).is_file()]
     if c.kind == "system":
         system = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
         return [n for n in c.system_files if not (system / n).is_file()]
@@ -397,6 +409,9 @@ def join(first: Path, others: list[Path], whole: dict[str, Any], target: Path, t
 
 def install(root: Path, c: Component, tell: Progress = lambda *_: None, stop: Callable[[], bool] = lambda: False, wait: float = 2.0) -> None:
     if c.kind == "system" and not c.files:
+        lend_libraries(root, absent(root, c))
+        if not absent(root, c):
+            return
         raise Problem(f"Not on this system: {', '.join(absent(root, c))}. Setup cannot install system packages. Do it with:\n{c.ask_for}\nThen start Setup again.")
     folder = root / DOWNLOADS
     got = [fetch(f, folder, tell, stop, wait) for f in c.files]

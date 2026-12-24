@@ -25,7 +25,7 @@ ml\components.json what Setup installed, with checksums
 data\              conversations, memory, settings, logs
 ```
 
-The programs find everything relative to their own place, so the folder can be moved.
+The programs find everything relative to their own place, so the folder can be moved. On Linux the folder is the same, without `.exe`.
 
 ## The source
 

@@ -1,5 +1,7 @@
 # Installation
 
+This page is for Windows. For Linux, read [LINUX.md](LINUX.md).
+
 You need Windows 11 (or 10, untested), 64-bit, and about 4 GB of free disk space for the required parts. No Python, Ollama or other tools.
 [REQUIREMENTS.md](REQUIREMENTS.md) has the details.
 

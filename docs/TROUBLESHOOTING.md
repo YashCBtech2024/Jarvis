@@ -1,5 +1,7 @@
 # Troubleshooting
 
+Written for Windows; [LINUX.md](LINUX.md#when-something-does-not-work) has what is special on Linux.
+
 | What you see | What to do |
 |---|---|
 | "Jarvis cannot start. This install is missing: …" | Choose **Yes** to open Setup, or start `JarvisSetup.exe` in the Jarvis folder, and install the required parts |

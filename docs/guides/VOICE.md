@@ -18,6 +18,8 @@ The same microphone is in the message boxes of the Agents screen.
 
 ## Installing the speech files
 
+(On Linux recording goes through `parec` or `arecord`; the rest of this page is the same. See [LINUX.md](../LINUX.md).)
+
 Jarvis does not contain them. Start `JarvisSetup.exe` in the Jarvis folder (from source: `python -m installer`) and choose **Voice input**, and the more
 accurate model if you want it. Setup puts them into `ml\voice` and checks each against a fixed SHA-256.
 

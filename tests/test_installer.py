@@ -167,6 +167,27 @@ def test_missing_system_libraries_are_named_with_the_command(tmp_path, monkeypat
         engine.install(tmp_path, c)
 
 
+def test_a_system_with_only_a_newer_openssl_gets_ours(tmp_path, monkeypatch):
+    c = next(c for c in engine.load(system="linux") if c.id == "libraries")
+    monkeypatch.setattr(engine, "known_libraries", lambda: {"libgomp.so.1", "libstdc++.so.6", "libssl.so.4"})
+    missing = lambda root, c: [n for n in c.system_files if n not in engine.known_libraries() and not (root / "ml/runtime" / n).is_file()]
+    monkeypatch.setattr(engine, "absent", missing) if os.name == "nt" else None
+    root, inside = tmp_path / "jarvis", tmp_path / "inside"
+    inside.mkdir()
+    with pytest.raises(engine.Problem, match="libssl.so.3"):         # from source there is nothing to lend
+        engine.install(root, c)
+    monkeypatch.setattr("sys._MEIPASS", str(inside), raising=False)
+    (inside / "libssl.so.3").write_bytes(b"s")
+    with pytest.raises(engine.Problem, match="libssl.so.3"):         # half a pair is not lent
+        engine.install(root, c)
+    (inside / "libcrypto.so.3").write_bytes(b"c")
+    engine.install(root, c)
+    assert sorted(p.name for p in (root / "ml/runtime").iterdir()) == ["libcrypto.so.3", "libssl.so.3"] and not engine.absent(root, c)
+    monkeypatch.setattr(engine, "known_libraries", lambda: {"libssl.so.4"})
+    with pytest.raises(engine.Problem, match="(?s)Not on this system: libgomp.so.1, libstdc.*apt install"):
+        engine.install(tmp_path / "other", c)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Linux menus")
 def test_the_menu_entry_and_the_command(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path)), monkeypatch.delenv("XDG_DATA_HOME", raising=False)
