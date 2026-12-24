@@ -387,6 +387,24 @@ class CdpBrowser:
                 time.sleep(0.2)
 
 
+def _ended(processes: list, timeout: float) -> bool:
+    """Wait until these are gone. On Linux an ended process stays listed as a zombie until its parent collects it, which can take
+    seconds when that parent was ended, too: it counts as gone."""
+    import psutil
+
+    def runs(p) -> bool:
+        try:
+            return p.is_running() and p.status() != psutil.STATUS_ZOMBIE
+        except psutil.Error:
+            return False
+    end = time.monotonic() + timeout
+    while any(runs(p) for p in processes):
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.02)
+    return True
+
+
 def kill_tree(pid: int) -> None:
     """End a process we started and everything it started - and nothing else."""
     try:
@@ -401,7 +419,7 @@ def kill_tree(pid: int) -> None:
                 p.kill()
             except psutil.Error:
                 pass
-        psutil.wait_procs([*kids, root], timeout=5)
+        _ended([*kids, root], 5)
         return
     except ImportError:
         pass

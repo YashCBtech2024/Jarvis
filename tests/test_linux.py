@@ -160,3 +160,13 @@ def test_one_window_for_one_home(tmp_path):
         for p in (one, two):
             if p:
                 p.kill()
+
+
+def test_a_zombie_counts_as_ended():
+    import psutil
+    from jarvis.web.cdp import _ended
+    p = subprocess.Popen(["true"])
+    time.sleep(0.3)
+    began = time.monotonic()
+    assert _ended([psutil.Process(p.pid)], 5) and time.monotonic() - began < 1
+    p.wait()

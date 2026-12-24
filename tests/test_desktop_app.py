@@ -45,7 +45,7 @@ def run_launcher(tmp_path, root, *args):
 def test_a_missing_model_is_said_in_a_dialog_and_logged(tmp_path):
     done = run_launcher(tmp_path, install(tmp_path / "root", model=""))
     log = (tmp_path / "home" / "logs" / "desktop-app.log").read_text(encoding="utf-8")
-    assert done.returncode == 1 and "[dialog] Jarvis cannot start" in log and "ml\\models" in log
+    assert done.returncode == 1 and "[dialog] Jarvis cannot start" in log and str(Path("ml", "models")) in log
 
 
 def test_the_terminal_panel_gets_the_command_line(tmp_path):
