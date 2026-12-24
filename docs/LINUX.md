@@ -72,10 +72,10 @@ Tried with the released files or the builds just before them, on GitHub's machin
 
 | System | What worked there |
 |---|---|
-| Ubuntu 24.04 | Setup with a window and without; an interrupted download went on, a damaged file was found and replaced; the desktop window: a bug fixed after two approvals, a second question, closing, a second start, ending it by force; a folder with a space and an accent; a PDF, a picture, an engineering calculation, speech from a virtual microphone, a small picture made on the processor |
+| Ubuntu 24.04 | Setup with a window and without; an interrupted download went on, a damaged file was found and replaced; the desktop window: a bug fixed after two approvals, a second question, closing, a second start, ending it by force; a folder with a space and an accent; a PDF, a picture, an engineering calculation, speech from a virtual microphone, a small picture made on the processor; Ctrl+C stops an answer and not the model. A web request searched and read three pages, but they did not contain the answer, and Jarvis said so |
 | Ubuntu 22.04 | installed without internet, without Python and without administrator rights except for the libraries; one answer in the terminal |
-| Fedora 45, Arch (December 2026) | Setup, voice files, the check of the files; an answer in the terminal on Fedora |
-| Debian 12 and 13, Ubuntu 26.04, Fedora 42, openSUSE Tumbleweed | the programs and the engine start; no complete install was made |
+| Fedora 45, Arch (December 2026), Debian 12 | Setup, voice files, the check of the files; an answer in the terminal on Fedora |
+| Debian 13, Ubuntu 26.04, Fedora 42, openSUSE Tumbleweed | the programs and the engine start; no complete install was made |
 
 The automated tests run on Ubuntu 24.04: 1,725 passed, none failed, and 161 were skipped, most of them for things only Windows has.
 
