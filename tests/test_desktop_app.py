@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import desktop_launcher as app
+from jarvis.install import EXE
 from jarvis import winjob
 from jarvis.desktop import launch
 
@@ -22,7 +23,7 @@ def install(tmp_path, *, runtime=True, model="qwen.gguf"):
     (tmp_path / "ml" / "runtime").mkdir(parents=True)
     (tmp_path / "ml" / "models").mkdir()
     if runtime:
-        (tmp_path / "ml" / "runtime" / "llama-server.exe").write_bytes(b"")
+        (tmp_path / "ml" / "runtime" / f"llama-server{EXE}").write_bytes(b"")
     if model:
         (tmp_path / "ml" / "models" / model).write_bytes(b"")
     return tmp_path

@@ -11,6 +11,7 @@ import wave
 
 import pytest
 
+from jarvis.install import EXE
 from jarvis.voice import engine, recorder
 from jarvis.voice.recorder import MicError, wav
 from jarvis.voice.service import Voice
@@ -153,7 +154,7 @@ def program(monkeypatch, tmp_path):
     script = tmp_path / "fake.py"
     (tmp_path / "models").mkdir()
     (tmp_path / "runtime").mkdir()
-    (tmp_path / "runtime" / "whisper-cli.exe").write_bytes(b"")
+    (tmp_path / "runtime" / f"whisper-cli{EXE}").write_bytes(b"")
     for name in ("ggml-base-q5_1.bin", "ggml-small-q5_1.bin", "ggml-silero-v6.2.0.bin"):
         (tmp_path / "models" / name).write_bytes(b"")
     monkeypatch.setattr(engine, "folder", lambda: tmp_path)
@@ -198,7 +199,7 @@ def test_program_failure_and_cancel(program):
 def test_a_folder_with_other_letters_is_named_in_a_way_the_program_can_open(monkeypatch, tmp_path):
     """whisper-cli crashes on a path such as C:\\Users\\José\\..."""
     home = tmp_path / "José" / "ml" / "voice"
-    for name in ("runtime/whisper-cli.exe", "models/ggml-base-q5_1.bin", "models/ggml-silero-v6.2.0.bin"):
+    for name in (f"runtime/whisper-cli{EXE}", "models/ggml-base-q5_1.bin", "models/ggml-silero-v6.2.0.bin"):
         (home / name).parent.mkdir(parents=True, exist_ok=True)
         (home / name).write_bytes(b"x")
     monkeypatch.setattr(engine, "folder", lambda: home)

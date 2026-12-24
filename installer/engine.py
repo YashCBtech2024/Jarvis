@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import socket
+import ssl
 import stat
 import subprocess
 import sys
@@ -238,9 +239,22 @@ def fetch(f: dict[str, Any], folder: Path, tell: Progress, stop: Callable[[], bo
     raise Problem(f"{f['name']} could not be downloaded: {why}. What has arrived is kept; start Setup again to go on.\nAddress: {f['url']}")
 
 
+def _trusted() -> ssl.SSLContext:
+    """The certificates of this system. Packaged, OpenSSL looks where they were on the computer Jarvis was built on; other Linux systems keep them elsewhere."""
+    context = ssl.create_default_context()
+    if os.name != "nt" and not context.cert_store_stats()["x509_ca"]:
+        for bundle in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"):
+            if os.path.isfile(bundle):
+                context.load_verify_locations(bundle)
+                return context
+        if not os.environ.get("SSL_CERT_FILE"):
+            raise Problem("This system has no certificates to check web addresses with. Install the package ca-certificates, then start Setup again.")
+    return context
+
+
 def _stream(f: dict[str, Any], part: Path, have: int, label: str, tell: Progress, stop: Callable[[], bool]) -> None:
     ask = urllib.request.Request(f["url"], headers={"User-Agent": "JarvisSetup", **({"Range": f"bytes={have}-"} if have else {})})
-    with urllib.request.urlopen(ask, timeout=60) as r:
+    with urllib.request.urlopen(ask, timeout=60, context=_trusted()) as r:
         if have and r.status != 206:                     # the server sends the whole file again
             have = 0
         exact = bool(f.get("sha256"))
